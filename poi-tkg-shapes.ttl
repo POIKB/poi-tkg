@@ -1,0 +1,67 @@
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix poi:  <https://w3id.org/poi-tkg/ontology#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix shp:  <https://w3id.org/poi-tkg/shapes#> .
+
+shp:PrefixDecl sh:declare [ sh:prefix "poi" ; sh:namespace "https://w3id.org/poi-tkg/ontology#"^^xsd:anyURI ] .
+
+shp:ClinicalEventShape a sh:NodeShape ; sh:targetClass poi:ClinicalEvent ;
+    sh:property [ sh:path poi:validEarliest ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ;
+                  sh:lessThanOrEquals poi:validLatest ; sh:message "Earliest valid time must not be after the latest." ] ;
+    sh:property [ sh:path poi:validLatest ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path poi:recordedTime ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path poi:releaseTime ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] .
+
+shp:RecordedBeforeReleaseShape a sh:NodeShape ; sh:targetClass poi:ClinicalEvent ;
+    sh:property [ sh:path poi:recordedTime ; sh:lessThanOrEquals poi:releaseTime ;
+                  sh:message "An event cannot be released before it was recorded." ] .
+
+shp:RuleVersionShape a sh:NodeShape ; sh:targetClass poi:RuleVersion ;
+    sh:property [ sh:path poi:versionOf ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path poi:publishedOn ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path poi:effectiveFrom ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] .
+
+shp:ReviewShape a sh:NodeShape ; sh:targetClass poi:Review ;
+    sh:property [ sh:path poi:reviewOf ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path poi:reviewCutoff ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path poi:clinicalReferenceDate ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path poi:usesRuleVersion ; sh:minCount 1 ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "No post-cutoff reads: a used fact was released after the review cutoff." ;
+        sh:select """SELECT $this ?value WHERE {
+            $this poi:reviewCutoff ?c ; poi:usesFact ?value . ?value poi:releaseTime ?r . FILTER (?r > ?c) }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "A used rule version was published after the review cutoff." ;
+        sh:select """SELECT $this ?value WHERE {
+            $this poi:reviewCutoff ?c ; poi:usesRuleVersion ?value . ?value poi:publishedOn ?p . FILTER (?p > ?c) }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "A used rule version is not effective on the clinical reference date." ;
+        sh:select """SELECT $this ?value WHERE {
+            $this poi:clinicalReferenceDate ?d ; poi:usesRuleVersion ?value . ?value poi:effectiveFrom ?f .
+            OPTIONAL { ?value poi:effectiveTo ?t }
+            FILTER (?f > ?d || (BOUND(?t) && ?t < ?d)) }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "A used fact belongs to a different episode than the review." ;
+        sh:select """SELECT $this ?value WHERE {
+            $this poi:reviewOf ?e ; poi:usesFact ?value . ?value poi:belongsToEpisode ?o . FILTER (?o != ?e) }""" ] .
+
+shp:SupersessionAcyclicShape a sh:NodeShape ; sh:targetSubjectsOf poi:directlySupersedes ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "Supersession must not form a cycle." ;
+        sh:select """SELECT $this WHERE { $this poi:directlySupersedes+ $this }""" ] .
+
+shp:AttributionShape a sh:NodeShape ; sh:targetClass poi:ChangeAttribution ;
+    sh:property [ sh:path poi:fromReview ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path poi:toReview ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "The two reviews must be of the same episode and the later cutoff must come second." ;
+        sh:select """SELECT $this WHERE {
+            $this poi:fromReview ?a ; poi:toReview ?b . ?a poi:reviewOf ?ea ; poi:reviewCutoff ?ca . ?b poi:reviewOf ?eb ; poi:reviewCutoff ?cb .
+            FILTER (?ea != ?eb || ?ca > ?cb) }""" ] .
