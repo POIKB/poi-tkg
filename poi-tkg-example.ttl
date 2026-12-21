@@ -12,19 +12,19 @@ ex:pack_demo a poi:RulePack ; rdfs:label "Illustrative onset-window pack" ; poi:
 ex:v1 a poi:RuleVersion ; poi:versionOf ex:pack_demo ; poi:publishedOn "2025-06-01T00:00:00"^^xsd:dateTime ;
     poi:effectiveFrom "2025-09-01T00:00:00"^^xsd:dateTime ; poi:hasClause ex:v1_onset .
 ex:v1_onset a poi:RuleClause ; poi:hasWindow ex:v1_onset_w .
-ex:v1_onset_w a poi:RuleWindow ; poi:windowMinDays 0 ; poi:windowMaxDays 15 ; poi:anchorEvent poi:Exposure .
+ex:v1_onset_w a poi:RuleWindow ; poi:windowMinDays 0 ; poi:windowMaxDays 15 ; poi:anchorEvent poi:ExposureCessation .
 ex:v2 a poi:RuleVersion ; poi:versionOf ex:pack_demo ; poi:publishedOn "2026-04-01T00:00:00"^^xsd:dateTime ;
     poi:effectiveFrom "2026-07-01T00:00:00"^^xsd:dateTime ; poi:directlySupersedes ex:v1 ; poi:hasClause ex:v2_onset .
 ex:v2_onset a poi:RuleClause ; poi:hasWindow ex:v2_onset_w .
-ex:v2_onset_w a poi:RuleWindow ; poi:windowMinDays 0 ; poi:windowMaxDays 10 ; poi:anchorEvent poi:Exposure .
+ex:v2_onset_w a poi:RuleWindow ; poi:windowMinDays 0 ; poi:windowMaxDays 10 ; poi:anchorEvent poi:ExposureCessation .
 
-ex:dose a poi:Exposure ; poi:belongsToEpisode ex:ep1 ;
+ex:dose a poi:ExposureInitiation ; poi:belongsToEpisode ex:ep1 ;
     poi:validEarliest "2026-01-05T00:00:00"^^xsd:dateTime ; poi:validLatest "2026-01-05T00:00:00"^^xsd:dateTime ;
     poi:recordedTime "2026-01-05T00:00:00"^^xsd:dateTime ; poi:releaseTime "2026-01-06T00:00:00"^^xsd:dateTime .
-ex:stop_v1 a poi:Exposure ; poi:belongsToEpisode ex:ep1 ;
+ex:stop_v1 a poi:ExposureCessation ; poi:belongsToEpisode ex:ep1 ;
     poi:validEarliest "2026-01-18T00:00:00"^^xsd:dateTime ; poi:validLatest "2026-01-22T00:00:00"^^xsd:dateTime ;
     poi:recordedTime "2026-01-23T00:00:00"^^xsd:dateTime ; poi:releaseTime "2026-01-24T00:00:00"^^xsd:dateTime .
-ex:stop_v2 a poi:Exposure ; poi:belongsToEpisode ex:ep1 ; poi:directlySupersedes ex:stop_v1 ;
+ex:stop_v2 a poi:ExposureCessation ; poi:belongsToEpisode ex:ep1 ; poi:directlySupersedes ex:stop_v1 ;
     poi:validEarliest "2026-01-26T00:00:00"^^xsd:dateTime ; poi:validLatest "2026-01-30T00:00:00"^^xsd:dateTime ;
     poi:recordedTime "2026-03-04T00:00:00"^^xsd:dateTime ; poi:releaseTime "2026-03-05T00:00:00"^^xsd:dateTime .
 ex:onset a poi:InjuryOnset ; poi:belongsToEpisode ex:ep1 ;
@@ -38,9 +38,14 @@ ex:r1 a poi:Review ; poi:reviewOf ex:ep1 ; poi:reviewCutoff "2026-02-20T00:00:00
     poi:clinicalReferenceDate "2026-02-04T00:00:00"^^xsd:dateTime ;
     poi:usesFact ex:dose, ex:stop_v1, ex:onset ; poi:usesRuleVersion ex:v1 ; poi:hasFinding ex:f1 .
 ex:f1 a poi:IndeterminateFinding ; poi:basedOnRuleClause ex:v1_onset ; poi:supportedBy ex:stop_v1, ex:onset .
-ex:r2 a poi:Review ; poi:reviewOf ex:ep1 ; poi:reviewCutoff "2026-03-20T00:00:00"^^xsd:dateTime ;
+ex:r2 a poi:Review ; poi:reviewOf ex:ep1 ; poi:reviewCutoff "2026-03-03T00:00:00"^^xsd:dateTime ;
     poi:clinicalReferenceDate "2026-02-04T00:00:00"^^xsd:dateTime ;
-    poi:usesFact ex:dose, ex:stop_v2, ex:onset, ex:hepE_result ; poi:usesRuleVersion ex:v1 ; poi:hasFinding ex:f2 .
-ex:f2 a poi:InsideFinding ; poi:basedOnRuleClause ex:v1_onset ; poi:supportedBy ex:stop_v2, ex:onset .
+    poi:usesFact ex:dose, ex:stop_v1, ex:onset, ex:hepE_result ; poi:usesRuleVersion ex:v1 ; poi:hasFinding ex:f2 .
+ex:f2 a poi:IndeterminateFinding ; poi:basedOnRuleClause ex:v1_onset ; poi:supportedBy ex:stop_v1, ex:onset .
+ex:r3 a poi:Review ; poi:reviewOf ex:ep1 ; poi:reviewCutoff "2026-03-20T00:00:00"^^xsd:dateTime ;
+    poi:clinicalReferenceDate "2026-02-04T00:00:00"^^xsd:dateTime ;
+    poi:usesFact ex:dose, ex:stop_v2, ex:onset, ex:hepE_result ; poi:usesRuleVersion ex:v1 ; poi:hasFinding ex:f3 .
+ex:f3 a poi:InsideFinding ; poi:basedOnRuleClause ex:v1_onset ; poi:supportedBy ex:stop_v2, ex:onset .
 
-ex:a1 a poi:SingleCorrectedEventTime ; poi:fromReview ex:r1 ; poi:toReview ex:r2 ; poi:explainedBy ex:stop_v2 .
+ex:a1 a poi:NoChange ; poi:fromReview ex:r1 ; poi:toReview ex:r2 .
+ex:a2 a poi:SingleCorrectedEventTime ; poi:fromReview ex:r2 ; poi:toReview ex:r3 ; poi:explainedBy ex:stop_v2 .
