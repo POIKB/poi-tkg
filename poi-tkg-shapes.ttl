@@ -6,12 +6,13 @@
 
 shp:PrefixDecl sh:declare [ sh:prefix "poi" ; sh:namespace "https://w3id.org/poi-tkg/ontology#"^^xsd:anyURI ] .
 
+# Dates may be missing: an unknown date stays unknown. A fact with no release time cannot be used by a review (ReviewShape).
 shp:ClinicalEventShape a sh:NodeShape ; sh:targetClass poi:ClinicalEvent ;
-    sh:property [ sh:path poi:validEarliest ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ;
+    sh:property [ sh:path poi:validEarliest ; sh:maxCount 1 ; sh:datatype xsd:dateTime ;
                   sh:lessThanOrEquals poi:validLatest ; sh:message "Earliest valid time must not be after the latest." ] ;
-    sh:property [ sh:path poi:validLatest ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
-    sh:property [ sh:path poi:recordedTime ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
-    sh:property [ sh:path poi:releaseTime ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] .
+    sh:property [ sh:path poi:validLatest ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path poi:recordedTime ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] ;
+    sh:property [ sh:path poi:releaseTime ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] .
 
 shp:RecordedBeforeReleaseShape a sh:NodeShape ; sh:targetClass poi:ClinicalEvent ;
     sh:property [ sh:path poi:recordedTime ; sh:lessThanOrEquals poi:releaseTime ;
@@ -34,6 +35,16 @@ shp:ReviewShape a sh:NodeShape ; sh:targetClass poi:Review ;
             $this poi:reviewCutoff ?c ; poi:usesFact ?value . ?value poi:releaseTime ?r . FILTER (?r > ?c) }""" ] ;
     sh:sparql [
         a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "A used fact has no release time, so its availability at the cutoff cannot be verified." ;
+        sh:select """SELECT $this ?value WHERE {
+            $this poi:usesFact ?value . FILTER NOT EXISTS { ?value poi:releaseTime ?r } }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "A used fact had already been superseded by a correction released on or before the cutoff." ;
+        sh:select """SELECT $this ?value WHERE {
+            $this poi:reviewCutoff ?c ; poi:usesFact ?value . ?new poi:directlySupersedes+ ?value ; poi:releaseTime ?r . FILTER (?r <= ?c) }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
         sh:message "A used rule version was published after the review cutoff." ;
         sh:select """SELECT $this ?value WHERE {
             $this poi:reviewCutoff ?c ; poi:usesRuleVersion ?value . ?value poi:publishedOn ?p . FILTER (?p > ?c) }""" ] ;
@@ -46,6 +57,14 @@ shp:ReviewShape a sh:NodeShape ; sh:targetClass poi:Review ;
             FILTER (?f > ?d || (BOUND(?t) && ?t < ?d)) }""" ] ;
     sh:sparql [
         a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "A used rule version had already been replaced by a version that was published by the cutoff and in effect on the clinical reference date." ;
+        sh:select """SELECT $this ?value WHERE {
+            $this poi:usesRuleVersion ?value ; poi:reviewCutoff ?t ; poi:clinicalReferenceDate ?c .
+            ?n poi:directlySupersedes+ ?value ; poi:publishedOn ?p ; poi:effectiveFrom ?f .
+            OPTIONAL { ?n poi:effectiveTo ?e }
+            FILTER (?p <= ?t && ?f <= ?c && (!BOUND(?e) || ?c <= ?e)) }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
         sh:message "A used fact belongs to a different episode than the review." ;
         sh:select """SELECT $this ?value WHERE {
             $this poi:reviewOf ?e ; poi:usesFact ?value . ?value poi:belongsToEpisode ?o . FILTER (?o != ?e) }""" ] .
@@ -55,6 +74,70 @@ shp:SupersessionAcyclicShape a sh:NodeShape ; sh:targetSubjectsOf poi:directlySu
         a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
         sh:message "Supersession must not form a cycle." ;
         sh:select """SELECT $this WHERE { $this poi:directlySupersedes+ $this }""" ] .
+
+shp:EventOrderShape a sh:NodeShape ; sh:targetSubjectsOf poi:directlyPrecedes ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "Order asserted but not certain: the latest bound of the first event must be before the earliest bound of the second." ;
+        sh:select """SELECT $this ?value WHERE {
+            $this poi:directlyPrecedes ?value .
+            OPTIONAL { $this poi:validLatest ?a } OPTIONAL { ?value poi:validEarliest ?b }
+            FILTER (!BOUND(?a) || !BOUND(?b) || ?a >= ?b) }""" ] .
+
+shp:ValidIntervalShape a sh:NodeShape ; sh:targetClass poi:ValidInterval ;
+    sh:property [ sh:path poi:durationMinDays ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ; sh:lessThanOrEquals poi:durationMaxDays ;
+                  sh:message "A duration must not be negative, and its minimum must not exceed its maximum." ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "An interval must end after it begins." ;
+        sh:select """SELECT $this WHERE { $this poi:beginsWith/poi:validLatest ?a ; poi:endsWith/poi:validEarliest ?b . FILTER (?a > ?b) }""" ] .
+
+shp:RuleWindowShape a sh:NodeShape ; sh:targetClass poi:RuleWindow ;
+    sh:property [ sh:path poi:anchorEvent ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:message "A rule window must name the event class from which it is counted (anchorEvent)." ] ;
+    sh:property [ sh:path poi:windowMinDays ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:lessThanOrEquals poi:windowMaxDays ;
+                  sh:message "The window needs a minimum, not larger than its maximum." ] ;
+    sh:property [ sh:path poi:windowMaxDays ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
+
+shp:FindingShape a sh:NodeShape ; sh:targetClass poi:Finding ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "A finding cites a record that its review did not use." ;
+        sh:select """SELECT $this ?value WHERE {
+            ?r poi:hasFinding $this . $this poi:supportedBy ?value . ?value poi:belongsToEpisode ?ep .
+            FILTER NOT EXISTS { ?r poi:usesFact ?value } }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "A finding cites a rule clause that belongs to none of the rule versions its review used." ;
+        sh:select """SELECT $this ?value WHERE {
+            ?r poi:hasFinding $this . $this poi:basedOnRuleClause ?value .
+            FILTER NOT EXISTS { ?r poi:usesRuleVersion ?v . ?v poi:hasClause ?value } }""" ] .
+
+shp:FindingLagShape a sh:NodeShape ; sh:targetClass poi:Finding ;
+    sh:property [ sh:path poi:lagMinDays ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:lessThanOrEquals poi:lagMaxDays ;
+                  sh:message "The minimum lag must not exceed the maximum lag." ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "The finding does not match its lag bounds and rule window." ;
+        sh:select """SELECT $this WHERE {
+            $this poi:lagMinDays ?a ; poi:lagMaxDays ?b ; poi:basedOnRuleClause/poi:hasWindow ?w . ?w poi:windowMinDays ?lo ; poi:windowMaxDays ?hi .
+            BIND (?a >= ?lo && ?b <= ?hi AS ?in) BIND (?b < ?lo || ?a > ?hi AS ?out)
+            FILTER ( (?in && NOT EXISTS { $this a poi:InsideFinding }) || (?out && NOT EXISTS { $this a poi:OutsideFinding })
+                  || (!?in && !?out && NOT EXISTS { $this a poi:IndeterminateFinding }) ) }""" ] ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "An Inside or Outside finding needs both lag bounds." ;
+        sh:select """SELECT $this WHERE {
+            { $this a poi:InsideFinding } UNION { $this a poi:OutsideFinding }
+            FILTER ( NOT EXISTS { $this poi:lagMinDays ?a } || NOT EXISTS { $this poi:lagMaxDays ?b } ) }""" ] .
+
+shp:AttributionExplainedByShape a sh:NodeShape ; sh:targetClass poi:ChangeAttribution ;
+    sh:sparql [
+        a sh:SPARQLConstraint ; sh:prefixes shp:PrefixDecl ;
+        sh:message "The explaining record or rule version must be used by the later review and not by the earlier one." ;
+        sh:select """SELECT $this ?value WHERE {
+            $this poi:fromReview ?a ; poi:toReview ?b ; poi:explainedBy ?value .
+            FILTER ( NOT EXISTS { ?b poi:usesFact|poi:usesRuleVersion ?value } || EXISTS { ?a poi:usesFact|poi:usesRuleVersion ?value } ) }""" ] .
 
 shp:AttributionShape a sh:NodeShape ; sh:targetClass poi:ChangeAttribution ;
     sh:property [ sh:path poi:fromReview ; sh:minCount 1 ; sh:maxCount 1 ] ;

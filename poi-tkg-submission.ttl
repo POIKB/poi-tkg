@@ -1,15 +1,36 @@
 @prefix biolink: <https://w3id.org/biolink/vocab/> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
 @prefix ex: <https://w3id.org/poi-tkg/example#> .
+@prefix obo: <http://purl.obolibrary.org/obo/> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix poi: <https://w3id.org/poi-tkg/ontology#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix rxnorm: <http://purl.bioontology.org/ontology/RXNORM/> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix teo: <http://informatics.mayo.edu/TEO.owl#> .
 @prefix time: <http://www.w3.org/2006/time#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+rxnorm:2180 a owl:Class ;
+    rdfs:label "cefazolin" ;
+    rdfs:subClassOf biolink:Drug .
+
+obo:HP_0003259 a owl:Class ;
+    rdfs:label "Elevated circulating creatinine concentration" .
+
+obo:HP_0012418 a owl:Class ;
+    rdfs:label "Hypoxemia" .
+
+obo:HP_0031964 a owl:Class ;
+    rdfs:label "Elevated circulating alanine aminotransferase concentration" .
+
+dcterms:title a owl:AnnotationProperty .
+
+skos:closeMatch a owl:AnnotationProperty .
+
+skos:relatedMatch a owl:AnnotationProperty .
 
 ex:a1 a poi:NoChange ;
     poi:fromReview ex:r1 ;
@@ -18,6 +39,11 @@ ex:a1 a poi:NoChange ;
 ex:a2 a poi:SingleCorrectedEventTime ;
     poi:explainedBy ex:stop_v2 ;
     poi:fromReview ex:r2 ;
+    poi:toReview ex:r3 .
+
+ex:a3 a poi:SingleCorrectedEventTime ;
+    poi:explainedBy ex:stop_v2 ;
+    poi:fromReview ex:r1 ;
     poi:toReview ex:r3 .
 
 ex:v2 a poi:RuleVersion ;
@@ -30,30 +56,30 @@ ex:v2 a poi:RuleVersion ;
 <https://w3id.org/poi-tkg/ontology> a owl:Ontology ;
     dcterms:title "POI-TKG: as-of temporal ontology for perioperative organ injury case review" ;
     rdfs:comment "Records, rule versions and reviews with separate valid, recorded and release times. A Review at a cutoff may use only facts released on or before the cutoff and rule versions published on or before the cutoff and effective on the clinical reference date. OWL cannot compare dates: the comparisons are SHACL-SPARQL constraints (poi-tkg-shapes.ttl); the classes PostCutoffFact and NotAdmissibleRuleVersion let a reasoner flag a snapshot in which an inadmissible item was used." ;
-    owl:versionInfo "0.1.2 (draft; namespace is a placeholder until the w3id.org identifier is registered; Biolink terms checked against Biolink Model 4.6.0)" .
+    owl:versionInfo "0.2.4 (persistent namespace https://w3id.org/poi-tkg/; terms checked against Biolink Model 4.6.0, MONDO 2026-12-01 and HPO 2026-12-09)" .
 
 poi:SurgicalProcedure a owl:Class ;
     rdfs:label "Surgical procedure" ;
-    rdfs:subClassOf poi:ClinicalEvent ;
-    skos:broadMatch biolink:Procedure .
-
-poi:ValidInterval a owl:Class ;
-    rdfs:label "Valid interval" ;
-    rdfs:comment "Start and end of an event with duration; earliest and latest bounds are on the event itself." ;
-    rdfs:subClassOf time:ProperInterval .
+    rdfs:subClassOf biolink:Procedure,
+        poi:ClinicalEvent .
 
 poi:anchorEvent a owl:ObjectProperty ;
-    rdfs:comment "Class of the event from which the window is counted, for example ExposureInitiation (first dose) or ExposureCessation (stop date). Required on every rule window." ;
-    rdfs:domain poi:RuleWindow ;
-    rdfs:range owl:Class .
+    rdfs:comment "Names the class (OWL 2 punning) of the event from which the window is counted, for example ExposureInitiation (first dose) or ExposureCessation (stop date). Required on every rule window." ;
+    rdfs:domain poi:RuleWindow .
 
 poi:appliesToCondition a owl:ObjectProperty ;
-    rdfs:domain poi:RulePack ;
-    rdfs:range poi:PerioperativeOrganInjury .
+    rdfs:comment "Names the condition class a pack is written for (OWL 2 punning)." ;
+    rdfs:domain poi:RulePack .
 
 poi:basedOnRuleClause a owl:ObjectProperty ;
     rdfs:domain poi:Finding ;
     rdfs:range poi:RuleClause .
+
+poi:beginsWith a owl:FunctionalProperty,
+        owl:ObjectProperty ;
+    rdfs:label "begins with" ;
+    rdfs:domain poi:ValidInterval ;
+    rdfs:range poi:ClinicalEvent .
 
 poi:belongsToEpisode a owl:ObjectProperty ;
     rdfs:domain poi:ClinicalEvent ;
@@ -69,6 +95,13 @@ poi:clinicalReferenceDate a owl:DatatypeProperty,
     rdfs:domain poi:Review ;
     rdfs:range xsd:dateTime .
 
+poi:directlyPrecedes a owl:AsymmetricProperty,
+        owl:IrreflexiveProperty,
+        owl:ObjectProperty ;
+    rdfs:label "directly precedes" ;
+    rdfs:comment "Asserted only when the latest bound of the first event is before the earliest bound of the second. If the bounds overlap nothing is asserted and the order is indeterminate." ;
+    rdfs:subPropertyOf poi:precedes .
+
 poi:directlySupersedes a owl:AsymmetricProperty,
         owl:InverseFunctionalProperty,
         owl:IrreflexiveProperty,
@@ -76,6 +109,22 @@ poi:directlySupersedes a owl:AsymmetricProperty,
     rdfs:label "directly supersedes" ;
     rdfs:comment "One step of supersession between two distinct instances (a newer record or rule version and the one it replaces); irreflexive. A record is directly superseded by at most one newer record." ;
     rdfs:subPropertyOf poi:supersedes .
+
+poi:durationMaxDays a owl:DatatypeProperty,
+        owl:FunctionalProperty ;
+    rdfs:label "duration, maximum days" ;
+    rdfs:comment "Latest end minus earliest start." ;
+    rdfs:domain poi:ValidInterval ;
+    rdfs:range xsd:integer ;
+    skos:relatedMatch teo:TEO_0000041 .
+
+poi:durationMinDays a owl:DatatypeProperty,
+        owl:FunctionalProperty ;
+    rdfs:label "duration, minimum days" ;
+    rdfs:comment "Earliest end minus latest start." ;
+    rdfs:domain poi:ValidInterval ;
+    rdfs:range xsd:integer ;
+    skos:relatedMatch teo:TEO_0000041 .
 
 poi:effectiveFrom a owl:DatatypeProperty,
         owl:FunctionalProperty ;
@@ -87,10 +136,21 @@ poi:effectiveTo a owl:DatatypeProperty,
     rdfs:domain poi:RuleVersion ;
     rdfs:range xsd:dateTime .
 
+poi:endsWith a owl:FunctionalProperty,
+        owl:ObjectProperty ;
+    rdfs:label "ends with" ;
+    rdfs:domain poi:ValidInterval ;
+    rdfs:range poi:ClinicalEvent .
+
 poi:explainedBy a owl:ObjectProperty ;
     rdfs:comment "A new fact, a correcting fact or a rule version that belongs to a minimal sufficient set of changes." ;
     rdfs:domain poi:ChangeAttribution ;
     rdfs:range prov:Entity .
+
+poi:exposureTo a owl:ObjectProperty ;
+    rdfs:label "exposure to" ;
+    rdfs:domain poi:Exposure ;
+    rdfs:range biolink:Drug .
 
 poi:fromReview a owl:FunctionalProperty,
         owl:ObjectProperty ;
@@ -107,9 +167,28 @@ poi:hasFinding a owl:FunctionalProperty,
     rdfs:domain poi:Review ;
     rdfs:range poi:Finding .
 
+poi:hasManifestation a owl:ObjectProperty ;
+    rdfs:label "has manifestation" ;
+    rdfs:comment "Links an onset or observation to an instance of an HPO finding." ;
+    rdfs:domain poi:ClinicalEvent .
+
 poi:hasWindow a owl:ObjectProperty ;
     rdfs:domain poi:RuleClause ;
     rdfs:range poi:RuleWindow .
+
+poi:lagMaxDays a owl:DatatypeProperty,
+        owl:FunctionalProperty ;
+    rdfs:label "lag, maximum days" ;
+    rdfs:comment "Latest onset minus earliest anchor date. Both lag bounds are left out when a required date is unknown." ;
+    rdfs:domain poi:Finding ;
+    rdfs:range xsd:integer .
+
+poi:lagMinDays a owl:DatatypeProperty,
+        owl:FunctionalProperty ;
+    rdfs:label "lag, minimum days" ;
+    rdfs:comment "Earliest onset minus latest anchor date. May be negative." ;
+    rdfs:domain poi:Finding ;
+    rdfs:range xsd:integer .
 
 poi:occursAt a owl:ObjectProperty ;
     rdfs:comment "Valid-time entity when the event has an interval." ;
@@ -155,6 +234,11 @@ poi:supportedBy a owl:ObjectProperty ;
     rdfs:domain poi:Finding ;
     rdfs:range prov:Entity ;
     rdfs:subPropertyOf prov:wasDerivedFrom .
+
+poi:testsFor a owl:ObjectProperty ;
+    rdfs:label "tests for" ;
+    rdfs:comment "Names the MONDO class a test looks for (OWL 2 punning). It does not state that the disease is present." ;
+    rdfs:domain poi:Observation .
 
 poi:timeSource a owl:DatatypeProperty,
         owl:FunctionalProperty ;
@@ -202,6 +286,34 @@ poi:windowMinDays a owl:DatatypeProperty,
     rdfs:range xsd:integer ;
     skos:relatedMatch teo:TEO_0000041 .
 
+rxnorm:19711 a owl:Class ;
+    rdfs:label "amoxicillin / clavulanate" ;
+    rdfs:subClassOf biolink:Drug .
+
+obo:HP_0000952 a owl:Class ;
+    rdfs:label "Jaundice" .
+
+obo:MONDO_0001106 a owl:Class ;
+    rdfs:label "kidney failure" .
+
+obo:MONDO_0001208 a owl:Class ;
+    rdfs:label "acute respiratory failure" .
+
+obo:MONDO_0002492 a owl:Class ;
+    rdfs:label "acute kidney injury" ;
+    rdfs:subClassOf obo:MONDO_0001106 .
+
+obo:MONDO_0005359 a owl:Class ;
+    rdfs:label "drug-induced liver injury" ;
+    rdfs:subClassOf obo:MONDO_0005154 .
+
+obo:MONDO_0005788 a owl:Class ;
+    rdfs:label "hepatitis E virus infection" .
+
+obo:MONDO_0006502 a owl:Class ;
+    rdfs:label "acute respiratory distress syndrome" ;
+    rdfs:subClassOf obo:MONDO_0001208 .
+
 time:ProperInterval a owl:Class ;
     rdfs:subClassOf time:TemporalEntity .
 
@@ -209,49 +321,70 @@ prov:wasDerivedFrom a owl:ObjectProperty .
 
 prov:wasRevisionOf a owl:ObjectProperty .
 
-biolink:ClinicalMeasurement a owl:Class .
+biolink:ClinicalMeasurement a owl:Class ;
+    rdfs:subClassOf biolink:NamedThing .
 
-biolink:ExposureEvent a owl:Class .
+biolink:Disease a owl:Class ;
+    rdfs:subClassOf biolink:NamedThing .
 
-biolink:NamedThing a owl:Class .
+biolink:Event a owl:Class ;
+    rdfs:subClassOf biolink:NamedThing .
 
-biolink:Procedure a owl:Class .
+biolink:ExposureEvent a owl:Class ;
+    rdfs:subClassOf biolink:NamedThing .
+
+biolink:Procedure a owl:Class ;
+    rdfs:subClassOf biolink:NamedThing .
+
+biolink:precedes a owl:ObjectProperty .
+
+ex:cond1 a obo:MONDO_0005154 .
+
+ex:course_v1_i a poi:ValidInterval ;
+    poi:beginsWith ex:dose ;
+    poi:durationMaxDays 6 ;
+    poi:durationMinDays 2 ;
+    poi:endsWith ex:stop_v1 .
+
+ex:course_v2 a poi:Exposure ;
+    prov:wasDerivedFrom ex:dose,
+        ex:stop_v2 ;
+    poi:belongsToEpisode ex:ep1 ;
+    poi:directlySupersedes ex:course_v1 ;
+    poi:exposureTo ex:drug ;
+    poi:occursAt ex:course_v2_i ;
+    poi:recordedTime "2026-03-04T00:00:00"^^xsd:dateTime ;
+    poi:releaseTime "2026-03-05T00:00:00"^^xsd:dateTime ;
+    poi:timeSource "derived" .
+
+ex:course_v2_i a poi:ValidInterval ;
+    poi:beginsWith ex:dose ;
+    poi:durationMaxDays 14 ;
+    poi:durationMinDays 10 ;
+    poi:endsWith ex:stop_v2 .
 
 ex:f1 a poi:IndeterminateFinding ;
     poi:basedOnRuleClause ex:v1_onset ;
+    poi:lagMaxDays 17 ;
+    poi:lagMinDays 13 ;
     poi:supportedBy ex:onset,
         ex:stop_v1 .
 
 ex:f2 a poi:IndeterminateFinding ;
     poi:basedOnRuleClause ex:v1_onset ;
+    poi:lagMaxDays 17 ;
+    poi:lagMinDays 13 ;
     poi:supportedBy ex:onset,
         ex:stop_v1 .
 
 ex:f3 a poi:InsideFinding ;
     poi:basedOnRuleClause ex:v1_onset ;
+    poi:lagMaxDays 9 ;
+    poi:lagMinDays 5 ;
     poi:supportedBy ex:onset,
         ex:stop_v2 .
 
-ex:r1 a poi:Review ;
-    poi:clinicalReferenceDate "2026-02-04T00:00:00"^^xsd:dateTime ;
-    poi:hasFinding ex:f1 ;
-    poi:reviewCutoff "2026-02-20T00:00:00"^^xsd:dateTime ;
-    poi:reviewOf ex:ep1 ;
-    poi:usesFact ex:dose,
-        ex:onset,
-        ex:stop_v1 ;
-    poi:usesRuleVersion ex:v1 .
-
-ex:r3 a poi:Review ;
-    poi:clinicalReferenceDate "2026-02-04T00:00:00"^^xsd:dateTime ;
-    poi:hasFinding ex:f3 ;
-    poi:reviewCutoff "2026-03-20T00:00:00"^^xsd:dateTime ;
-    poi:reviewOf ex:ep1 ;
-    poi:usesFact ex:dose,
-        ex:hepE_result,
-        ex:onset,
-        ex:stop_v2 ;
-    poi:usesRuleVersion ex:v1 .
+ex:jaundice a obo:HP_0000952 .
 
 ex:v1_onset_w a poi:RuleWindow ;
     poi:anchorEvent poi:ExposureCessation ;
@@ -268,13 +401,18 @@ ex:v2_onset_w a poi:RuleWindow ;
 
 poi:AcuteKidneyInjury a owl:Class ;
     rdfs:label "Acute kidney injury" ;
-    rdfs:subClassOf poi:PerioperativeOrganInjury ;
-    skos:broadMatch biolink:Disease .
+    owl:equivalentClass [ a owl:Class ;
+            owl:intersectionOf ( poi:PerioperativeOrganInjury obo:MONDO_0002492 ) ] .
 
 poi:AcuteRespiratoryDistress a owl:Class ;
     rdfs:label "Acute respiratory distress syndrome" ;
-    rdfs:subClassOf poi:PerioperativeOrganInjury ;
-    skos:broadMatch biolink:Disease .
+    owl:equivalentClass [ a owl:Class ;
+            owl:intersectionOf ( poi:PerioperativeOrganInjury obo:MONDO_0006502 ) ] .
+
+poi:DrugInducedLiverInjury a owl:Class ;
+    rdfs:label "Drug-induced liver injury" ;
+    owl:equivalentClass [ a owl:Class ;
+            owl:intersectionOf ( poi:PerioperativeOrganInjury obo:MONDO_0005359 ) ] .
 
 poi:EmpiricalEvidence a owl:Class ;
     rdfs:label "Empirical evidence" ;
@@ -294,6 +432,11 @@ poi:InjuryOnset a owl:Class ;
     rdfs:label "Injury onset" ;
     rdfs:subClassOf poi:ClinicalEvent .
 
+poi:LiverInjury a owl:Class ;
+    rdfs:label "Liver injury (including drug-induced)" ;
+    owl:equivalentClass [ a owl:Class ;
+            owl:intersectionOf ( poi:PerioperativeOrganInjury obo:MONDO_0005154 ) ] .
+
 poi:MultipleOrInteraction a owl:Class ;
     rdfs:label "Jointly required changes" ;
     rdfs:comment "No single change reproduces the difference, but a set of two or more changes does; the changes must act together." ;
@@ -302,11 +445,6 @@ poi:MultipleOrInteraction a owl:Class ;
 poi:NotAdmissibleRuleVersion a owl:Class ;
     rdfs:comment "A rule version published after the cutoff, or not effective on the clinical reference date." ;
     rdfs:subClassOf poi:RuleVersion .
-
-poi:Observation a owl:Class ;
-    rdfs:label "Observation" ;
-    rdfs:subClassOf poi:ClinicalEvent ;
-    skos:broadMatch biolink:ClinicalMeasurement .
 
 poi:OutsideFinding a owl:Class ;
     rdfs:label "Outside" ;
@@ -324,6 +462,13 @@ poi:SingleNewEvidence a owl:Class ;
 poi:SingleRuleVersion a owl:Class ;
     rdfs:label "A different rule version alone reproduces the change" ;
     rdfs:subClassOf poi:ChangeAttribution .
+
+poi:precedes a owl:ObjectProperty,
+        owl:TransitiveProperty ;
+    rdfs:label "precedes" ;
+    rdfs:domain poi:ClinicalEvent ;
+    rdfs:range poi:ClinicalEvent ;
+    rdfs:subPropertyOf biolink:precedes .
 
 poi:supersedes a owl:ObjectProperty,
         owl:TransitiveProperty ;
@@ -348,28 +493,48 @@ ex:hepE_result a poi:Observation ;
     poi:belongsToEpisode ex:ep1 ;
     poi:recordedTime "2026-03-02T00:00:00"^^xsd:dateTime ;
     poi:releaseTime "2026-03-02T00:00:00"^^xsd:dateTime ;
+    poi:testsFor obo:MONDO_0005788 ;
     poi:validEarliest "2026-02-18T00:00:00"^^xsd:dateTime ;
     poi:validLatest "2026-02-18T00:00:00"^^xsd:dateTime .
 
 ex:pack_demo a poi:RulePack ;
     rdfs:label "Illustrative onset-window pack" ;
-    poi:appliesToCondition poi:LiverInjury .
+    poi:appliesToCondition poi:DrugInducedLiverInjury .
+
+ex:r1 a poi:Review ;
+    poi:clinicalReferenceDate "2026-02-04T00:00:00"^^xsd:dateTime ;
+    poi:hasFinding ex:f1 ;
+    poi:reviewCutoff "2026-02-20T00:00:00"^^xsd:dateTime ;
+    poi:reviewOf ex:ep1 ;
+    poi:usesFact ex:course_v1,
+        ex:dose,
+        ex:onset,
+        ex:stop_v1 ;
+    poi:usesRuleVersion ex:v1 .
 
 ex:r2 a poi:Review ;
     poi:clinicalReferenceDate "2026-02-04T00:00:00"^^xsd:dateTime ;
     poi:hasFinding ex:f2 ;
     poi:reviewCutoff "2026-03-03T00:00:00"^^xsd:dateTime ;
     poi:reviewOf ex:ep1 ;
-    poi:usesFact ex:dose,
+    poi:usesFact ex:course_v1,
+        ex:dose,
         ex:hepE_result,
         ex:onset,
         ex:stop_v1 ;
     poi:usesRuleVersion ex:v1 .
 
-poi:Exposure a owl:Class ;
-    rdfs:label "Exposure" ;
-    rdfs:subClassOf poi:ClinicalEvent ;
-    skos:broadMatch biolink:ExposureEvent .
+ex:r3 a poi:Review ;
+    poi:clinicalReferenceDate "2026-02-04T00:00:00"^^xsd:dateTime ;
+    poi:hasFinding ex:f3 ;
+    poi:reviewCutoff "2026-03-20T00:00:00"^^xsd:dateTime ;
+    poi:reviewOf ex:ep1 ;
+    poi:usesFact ex:course_v2,
+        ex:dose,
+        ex:hepE_result,
+        ex:onset,
+        ex:stop_v2 ;
+    poi:usesRuleVersion ex:v1 .
 
 poi:InsideFinding a owl:Class ;
     rdfs:label "Inside" ;
@@ -379,41 +544,40 @@ poi:InsideFinding a owl:Class ;
 poi:NoChange a owl:Class ;
     rdfs:subClassOf poi:ChangeAttribution .
 
-poi:SingleCorrectedEventTime a owl:Class ;
-    rdfs:label "A corrected event time alone reproduces the change" ;
-    rdfs:subClassOf poi:ChangeAttribution .
+poi:Observation a owl:Class ;
+    rdfs:label "Observation" ;
+    rdfs:subClassOf biolink:ClinicalMeasurement,
+        poi:ClinicalEvent .
 
-ex:dose a poi:ExposureInitiation ;
-    poi:belongsToEpisode ex:ep1 ;
-    poi:recordedTime "2026-01-05T00:00:00"^^xsd:dateTime ;
-    poi:releaseTime "2026-01-06T00:00:00"^^xsd:dateTime ;
-    poi:validEarliest "2026-01-05T00:00:00"^^xsd:dateTime ;
-    poi:validLatest "2026-01-05T00:00:00"^^xsd:dateTime .
+obo:MONDO_0005154 a owl:Class ;
+    rdfs:label "liver disorder" .
 
-ex:stop_v2 a poi:ExposureCessation ;
+biolink:Drug a owl:Class ;
+    rdfs:subClassOf biolink:NamedThing .
+
+ex:course_v1 a poi:Exposure ;
+    prov:wasDerivedFrom ex:dose,
+        ex:stop_v1 ;
     poi:belongsToEpisode ex:ep1 ;
-    poi:directlySupersedes ex:stop_v1 ;
-    poi:recordedTime "2026-03-04T00:00:00"^^xsd:dateTime ;
-    poi:releaseTime "2026-03-05T00:00:00"^^xsd:dateTime ;
-    poi:validEarliest "2026-01-26T00:00:00"^^xsd:dateTime ;
-    poi:validLatest "2026-01-30T00:00:00"^^xsd:dateTime .
+    poi:exposureTo ex:drug ;
+    poi:occursAt ex:course_v1_i ;
+    poi:recordedTime "2026-01-23T00:00:00"^^xsd:dateTime ;
+    poi:releaseTime "2026-01-24T00:00:00"^^xsd:dateTime ;
+    poi:timeSource "derived" .
 
 poi:IndeterminateFinding a owl:Class ;
     rdfs:label "Indeterminate" ;
     rdfs:comment "The possible onset dates straddle the window boundary, or a required date is missing." ;
     rdfs:subClassOf poi:Finding .
 
-poi:LiverInjury a owl:Class ;
-    rdfs:label "Liver injury (including drug-induced)" ;
-    rdfs:subClassOf poi:PerioperativeOrganInjury ;
-    skos:broadMatch biolink:Disease .
-
 poi:RulePack a owl:Class ;
     rdfs:label "Rule pack" ;
     rdfs:comment "The criteria for one condition (for example a causality method or a KDIGO definition) across its versions." ;
     rdfs:subClassOf prov:Entity .
 
-biolink:Disease a owl:Class .
+poi:SingleCorrectedEventTime a owl:Class ;
+    rdfs:label "A corrected event time alone reproduces the change" ;
+    rdfs:subClassOf poi:ChangeAttribution .
 
 ex:v1 a poi:RuleVersion ;
     poi:effectiveFrom "2025-09-01T00:00:00"^^xsd:dateTime ;
@@ -433,41 +597,75 @@ poi:ExposureCessation a owl:Class ;
     rdfs:comment "The end of an exposure, for example the last dose or the stop date of a drug." ;
     rdfs:subClassOf poi:Exposure .
 
-ex:stop_v1 a poi:ExposureCessation ;
-    poi:belongsToEpisode ex:ep1 ;
-    poi:recordedTime "2026-01-23T00:00:00"^^xsd:dateTime ;
-    poi:releaseTime "2026-01-24T00:00:00"^^xsd:dateTime ;
-    poi:validEarliest "2026-01-18T00:00:00"^^xsd:dateTime ;
-    poi:validLatest "2026-01-22T00:00:00"^^xsd:dateTime .
+ex:drug a rxnorm:19711 .
+
+poi:Exposure a owl:Class ;
+    rdfs:label "Exposure" ;
+    rdfs:subClassOf biolink:ExposureEvent,
+        poi:ClinicalEvent .
 
 poi:PerioperativeOrganInjury a owl:Class ;
     rdfs:label "Perioperative organ injury" ;
-    skos:broadMatch biolink:Disease .
+    rdfs:subClassOf biolink:Disease .
 
 poi:RuleClause a owl:Class ;
     rdfs:label "Rule clause" ;
     rdfs:subClassOf prov:Entity .
 
-ex:onset a poi:InjuryOnset ;
-    poi:belongsToEpisode ex:ep1 ;
-    poi:recordedTime "2026-02-05T00:00:00"^^xsd:dateTime ;
-    poi:releaseTime "2026-02-05T00:00:00"^^xsd:dateTime ;
-    poi:validEarliest "2026-02-04T00:00:00"^^xsd:dateTime ;
-    poi:validLatest "2026-02-04T00:00:00"^^xsd:dateTime .
-
-poi:Finding a owl:Class ;
-    rdfs:label "Timing-window finding" ;
-    rdfs:comment "The result of checking one rule clause's timing window against the records of one review. It is not an overall clinical causality or diagnosis." .
+biolink:NamedThing a owl:Class .
 
 poi:RuleWindow a owl:Class ;
     rdfs:label "Rule window" ;
     rdfs:comment "A timing window of a clause, in days, counted from the event class named by anchorEvent to the injury onset." ;
     skos:relatedMatch teo:TEO_0000032 .
 
+poi:ValidInterval a owl:Class ;
+    rdfs:label "Valid interval" ;
+    rdfs:comment "Start and end of an event with duration; earliest and latest bounds are on the event itself." ;
+    rdfs:subClassOf time:ProperInterval .
+
+ex:dose a poi:ExposureInitiation ;
+    poi:belongsToEpisode ex:ep1 ;
+    poi:directlyPrecedes ex:stop_v1,
+        ex:stop_v2 ;
+    poi:exposureTo ex:drug ;
+    poi:recordedTime "2026-01-16T00:00:00"^^xsd:dateTime ;
+    poi:releaseTime "2026-01-17T00:00:00"^^xsd:dateTime ;
+    poi:validEarliest "2026-01-16T00:00:00"^^xsd:dateTime ;
+    poi:validLatest "2026-01-16T00:00:00"^^xsd:dateTime .
+
+ex:stop_v2 a poi:ExposureCessation ;
+    poi:belongsToEpisode ex:ep1 ;
+    poi:directlyPrecedes ex:onset ;
+    poi:directlySupersedes ex:stop_v1 ;
+    poi:exposureTo ex:drug ;
+    poi:recordedTime "2026-03-04T00:00:00"^^xsd:dateTime ;
+    poi:releaseTime "2026-03-05T00:00:00"^^xsd:dateTime ;
+    poi:validEarliest "2026-01-26T00:00:00"^^xsd:dateTime ;
+    poi:validLatest "2026-01-30T00:00:00"^^xsd:dateTime .
+
 prov:Entity a owl:Class .
 
-ex:ep1 a poi:Episode ;
-    poi:caseCondition poi:LiverInjury .
+ex:onset a poi:InjuryOnset ;
+    poi:belongsToEpisode ex:ep1 ;
+    poi:hasManifestation ex:jaundice ;
+    poi:recordedTime "2026-02-05T00:00:00"^^xsd:dateTime ;
+    poi:releaseTime "2026-02-05T00:00:00"^^xsd:dateTime ;
+    poi:validEarliest "2026-02-04T00:00:00"^^xsd:dateTime ;
+    poi:validLatest "2026-02-04T00:00:00"^^xsd:dateTime .
+
+ex:stop_v1 a poi:ExposureCessation ;
+    poi:belongsToEpisode ex:ep1 ;
+    poi:directlyPrecedes ex:onset ;
+    poi:exposureTo ex:drug ;
+    poi:recordedTime "2026-01-23T00:00:00"^^xsd:dateTime ;
+    poi:releaseTime "2026-01-24T00:00:00"^^xsd:dateTime ;
+    poi:validEarliest "2026-01-18T00:00:00"^^xsd:dateTime ;
+    poi:validLatest "2026-01-22T00:00:00"^^xsd:dateTime .
+
+poi:Finding a owl:Class ;
+    rdfs:label "Timing-window finding" ;
+    rdfs:comment "The result of checking one rule clause's timing window against the records of one review. It is not an overall clinical causality or diagnosis." .
 
 poi:ChangeAttribution a owl:Class ;
     rdfs:label "Change attribution" ;
@@ -477,31 +675,34 @@ poi:RuleVersion a owl:Class ;
     rdfs:label "Rule version" ;
     rdfs:subClassOf prov:Entity .
 
+ex:ep1 a poi:Episode ;
+    poi:caseCondition ex:cond1 .
+
 poi:Review a owl:Class ;
     rdfs:label "Review" ;
     rdfs:comment "A review of one episode at a review cutoff, under stated rule versions." ;
     rdfs:subClassOf [ a owl:Restriction ;
             owl:allValuesFrom [ a owl:Class ;
-                    owl:complementOf poi:NotAdmissibleRuleVersion ] ;
-            owl:onProperty poi:usesRuleVersion ],
+                    owl:complementOf poi:PostCutoffFact ] ;
+            owl:onProperty poi:usesFact ],
         [ a owl:Restriction ;
             owl:allValuesFrom [ a owl:Class ;
-                    owl:complementOf poi:PostCutoffFact ] ;
-            owl:onProperty poi:usesFact ] .
+                    owl:complementOf poi:NotAdmissibleRuleVersion ] ;
+            owl:onProperty poi:usesRuleVersion ] .
 
 poi:ClinicalEvent a owl:Class ;
     rdfs:label "Clinical event" ;
     rdfs:comment "A treatment, exposure, test, onset or other event, carrying three clocks." ;
-    rdfs:subClassOf prov:Entity ;
-    skos:broadMatch biolink:NamedThing ;
+    rdfs:subClassOf prov:Entity,
+        biolink:Event ;
     skos:closeMatch teo:TEO_0000025 .
 
 [] a owl:AllDisjointClasses ;
     owl:members ( poi:LiverInjury poi:AcuteKidneyInjury poi:AcuteRespiratoryDistress ) .
 
 [] a owl:AllDisjointClasses ;
-    owl:members ( poi:NoChange poi:SingleNewEvidence poi:SingleCorrectedEventTime poi:SingleRuleVersion poi:IndependentlySufficientChanges poi:MultipleOrInteraction ) .
+    owl:members ( poi:InsideFinding poi:OutsideFinding poi:IndeterminateFinding ) .
 
 [] a owl:AllDisjointClasses ;
-    owl:members ( poi:InsideFinding poi:OutsideFinding poi:IndeterminateFinding ) .
+    owl:members ( poi:NoChange poi:SingleNewEvidence poi:SingleCorrectedEventTime poi:SingleRuleVersion poi:IndependentlySufficientChanges poi:MultipleOrInteraction ) .
 

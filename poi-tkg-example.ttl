@@ -4,11 +4,19 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix obo:  <http://purl.obolibrary.org/obo/> .
+@prefix rxnorm: <http://purl.bioontology.org/ontology/RXNORM/> .
 
 # Synthetic episode (no patient data). The rule window is illustrative, not a clinical criterion.
-ex:ep1 a poi:Episode ; poi:caseCondition poi:LiverInjury .
+# The condition is typed only as a MONDO liver disorder: drug causality is what the review is assessing, so it is not asserted.
+# poi:LiverInjury is inferred. The case is a suspected hepatocellular injury
+# after a postoperative course of oral amoxicillin / clavulanate (first dose 16 January; corrected stop 26-30 January).
+ex:ep1 a poi:Episode ; poi:caseCondition ex:cond1 .
+ex:cond1 a obo:MONDO_0005154 .
+ex:drug a rxnorm:19711 .
+ex:jaundice a obo:HP_0000952 .
 
-ex:pack_demo a poi:RulePack ; rdfs:label "Illustrative onset-window pack" ; poi:appliesToCondition poi:LiverInjury .
+ex:pack_demo a poi:RulePack ; rdfs:label "Illustrative onset-window pack" ; poi:appliesToCondition poi:DrugInducedLiverInjury .
 ex:v1 a poi:RuleVersion ; poi:versionOf ex:pack_demo ; poi:publishedOn "2025-06-01T00:00:00"^^xsd:dateTime ;
     poi:effectiveFrom "2025-09-01T00:00:00"^^xsd:dateTime ; poi:hasClause ex:v1_onset .
 ex:v1_onset a poi:RuleClause ; poi:hasWindow ex:v1_onset_w .
@@ -18,34 +26,43 @@ ex:v2 a poi:RuleVersion ; poi:versionOf ex:pack_demo ; poi:publishedOn "2026-04-
 ex:v2_onset a poi:RuleClause ; poi:hasWindow ex:v2_onset_w .
 ex:v2_onset_w a poi:RuleWindow ; poi:windowMinDays 0 ; poi:windowMaxDays 10 ; poi:anchorEvent poi:ExposureCessation .
 
-ex:dose a poi:ExposureInitiation ; poi:belongsToEpisode ex:ep1 ;
-    poi:validEarliest "2026-01-05T00:00:00"^^xsd:dateTime ; poi:validLatest "2026-01-05T00:00:00"^^xsd:dateTime ;
-    poi:recordedTime "2026-01-05T00:00:00"^^xsd:dateTime ; poi:releaseTime "2026-01-06T00:00:00"^^xsd:dateTime .
-ex:stop_v1 a poi:ExposureCessation ; poi:belongsToEpisode ex:ep1 ;
+ex:dose a poi:ExposureInitiation ; poi:exposureTo ex:drug ; poi:directlyPrecedes ex:stop_v1, ex:stop_v2 ; poi:belongsToEpisode ex:ep1 ;
+    poi:validEarliest "2026-01-16T00:00:00"^^xsd:dateTime ; poi:validLatest "2026-01-16T00:00:00"^^xsd:dateTime ;
+    poi:recordedTime "2026-01-16T00:00:00"^^xsd:dateTime ; poi:releaseTime "2026-01-17T00:00:00"^^xsd:dateTime .
+ex:stop_v1 a poi:ExposureCessation ; poi:exposureTo ex:drug ; poi:directlyPrecedes ex:onset ; poi:belongsToEpisode ex:ep1 ;
     poi:validEarliest "2026-01-18T00:00:00"^^xsd:dateTime ; poi:validLatest "2026-01-22T00:00:00"^^xsd:dateTime ;
     poi:recordedTime "2026-01-23T00:00:00"^^xsd:dateTime ; poi:releaseTime "2026-01-24T00:00:00"^^xsd:dateTime .
-ex:stop_v2 a poi:ExposureCessation ; poi:belongsToEpisode ex:ep1 ; poi:directlySupersedes ex:stop_v1 ;
+ex:stop_v2 a poi:ExposureCessation ; poi:exposureTo ex:drug ; poi:directlyPrecedes ex:onset ; poi:belongsToEpisode ex:ep1 ; poi:directlySupersedes ex:stop_v1 ;
     poi:validEarliest "2026-01-26T00:00:00"^^xsd:dateTime ; poi:validLatest "2026-01-30T00:00:00"^^xsd:dateTime ;
     poi:recordedTime "2026-03-04T00:00:00"^^xsd:dateTime ; poi:releaseTime "2026-03-05T00:00:00"^^xsd:dateTime .
-ex:onset a poi:InjuryOnset ; poi:belongsToEpisode ex:ep1 ;
+# The drug course is an event with duration, derived from the first dose and the stop record.
+ex:course_v1 a poi:Exposure ; poi:belongsToEpisode ex:ep1 ; poi:exposureTo ex:drug ; poi:occursAt ex:course_v1_i ; prov:wasDerivedFrom ex:dose, ex:stop_v1 ; poi:timeSource "derived" ;
+    poi:recordedTime "2026-01-23T00:00:00"^^xsd:dateTime ; poi:releaseTime "2026-01-24T00:00:00"^^xsd:dateTime .
+ex:course_v1_i a poi:ValidInterval ; poi:beginsWith ex:dose ; poi:endsWith ex:stop_v1 ; poi:durationMinDays 2 ; poi:durationMaxDays 6 .
+ex:course_v2 a poi:Exposure ; poi:belongsToEpisode ex:ep1 ; poi:exposureTo ex:drug ; poi:occursAt ex:course_v2_i ; prov:wasDerivedFrom ex:dose, ex:stop_v2 ; poi:timeSource "derived" ; poi:directlySupersedes ex:course_v1 ;
+    poi:recordedTime "2026-03-04T00:00:00"^^xsd:dateTime ; poi:releaseTime "2026-03-05T00:00:00"^^xsd:dateTime .
+ex:course_v2_i a poi:ValidInterval ; poi:beginsWith ex:dose ; poi:endsWith ex:stop_v2 ; poi:durationMinDays 10 ; poi:durationMaxDays 14 .
+ex:onset a poi:InjuryOnset ; poi:hasManifestation ex:jaundice ; poi:belongsToEpisode ex:ep1 ;
     poi:validEarliest "2026-02-04T00:00:00"^^xsd:dateTime ; poi:validLatest "2026-02-04T00:00:00"^^xsd:dateTime ;
     poi:recordedTime "2026-02-05T00:00:00"^^xsd:dateTime ; poi:releaseTime "2026-02-05T00:00:00"^^xsd:dateTime .
-ex:hepE_result a poi:Observation ; poi:belongsToEpisode ex:ep1 ;
+ex:hepE_result a poi:Observation ; poi:testsFor obo:MONDO_0005788 ; poi:belongsToEpisode ex:ep1 ;
     poi:validEarliest "2026-02-18T00:00:00"^^xsd:dateTime ; poi:validLatest "2026-02-18T00:00:00"^^xsd:dateTime ;
     poi:recordedTime "2026-03-02T00:00:00"^^xsd:dateTime ; poi:releaseTime "2026-03-02T00:00:00"^^xsd:dateTime .
 
 ex:r1 a poi:Review ; poi:reviewOf ex:ep1 ; poi:reviewCutoff "2026-02-20T00:00:00"^^xsd:dateTime ;
     poi:clinicalReferenceDate "2026-02-04T00:00:00"^^xsd:dateTime ;
-    poi:usesFact ex:dose, ex:stop_v1, ex:onset ; poi:usesRuleVersion ex:v1 ; poi:hasFinding ex:f1 .
-ex:f1 a poi:IndeterminateFinding ; poi:basedOnRuleClause ex:v1_onset ; poi:supportedBy ex:stop_v1, ex:onset .
+    poi:usesFact ex:dose, ex:course_v1, ex:stop_v1, ex:onset ; poi:usesRuleVersion ex:v1 ; poi:hasFinding ex:f1 .
+ex:f1 a poi:IndeterminateFinding ; poi:lagMinDays 13 ; poi:lagMaxDays 17 ; poi:basedOnRuleClause ex:v1_onset ; poi:supportedBy ex:stop_v1, ex:onset .
 ex:r2 a poi:Review ; poi:reviewOf ex:ep1 ; poi:reviewCutoff "2026-03-03T00:00:00"^^xsd:dateTime ;
     poi:clinicalReferenceDate "2026-02-04T00:00:00"^^xsd:dateTime ;
-    poi:usesFact ex:dose, ex:stop_v1, ex:onset, ex:hepE_result ; poi:usesRuleVersion ex:v1 ; poi:hasFinding ex:f2 .
-ex:f2 a poi:IndeterminateFinding ; poi:basedOnRuleClause ex:v1_onset ; poi:supportedBy ex:stop_v1, ex:onset .
+    poi:usesFact ex:dose, ex:course_v1, ex:stop_v1, ex:onset, ex:hepE_result ; poi:usesRuleVersion ex:v1 ; poi:hasFinding ex:f2 .
+ex:f2 a poi:IndeterminateFinding ; poi:lagMinDays 13 ; poi:lagMaxDays 17 ; poi:basedOnRuleClause ex:v1_onset ; poi:supportedBy ex:stop_v1, ex:onset .
 ex:r3 a poi:Review ; poi:reviewOf ex:ep1 ; poi:reviewCutoff "2026-03-20T00:00:00"^^xsd:dateTime ;
     poi:clinicalReferenceDate "2026-02-04T00:00:00"^^xsd:dateTime ;
-    poi:usesFact ex:dose, ex:stop_v2, ex:onset, ex:hepE_result ; poi:usesRuleVersion ex:v1 ; poi:hasFinding ex:f3 .
-ex:f3 a poi:InsideFinding ; poi:basedOnRuleClause ex:v1_onset ; poi:supportedBy ex:stop_v2, ex:onset .
+    poi:usesFact ex:dose, ex:course_v2, ex:stop_v2, ex:onset, ex:hepE_result ; poi:usesRuleVersion ex:v1 ; poi:hasFinding ex:f3 .
+ex:f3 a poi:InsideFinding ; poi:lagMinDays 5 ; poi:lagMaxDays 9 ; poi:basedOnRuleClause ex:v1_onset ; poi:supportedBy ex:stop_v2, ex:onset .
 
 ex:a1 a poi:NoChange ; poi:fromReview ex:r1 ; poi:toReview ex:r2 .
 ex:a2 a poi:SingleCorrectedEventTime ; poi:fromReview ex:r2 ; poi:toReview ex:r3 ; poi:explainedBy ex:stop_v2 .
+# Direct comparison of the first and last reviews, as shown in Figure 4 of the proposal.
+ex:a3 a poi:SingleCorrectedEventTime ; poi:fromReview ex:r1 ; poi:toReview ex:r3 ; poi:explainedBy ex:stop_v2 .
